@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For Cimi</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #ffffff;
+      color: #222222;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sembunyikan cursor bawaan di perangkat pointer non-sentuh */
+    @media (hover: hover) and (pointer: fine) {
+      body.custom-cursor-active,
+      body.custom-cursor-active * {
+        cursor: none !important;
+      }
+    }
+
+    /* Elemen cursor custom yang mengikuti pointer */
+    #custom-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 40px;
+      height: 40px;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform;
+    }
+
+    #custom-cursor img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+    }
+
+    /* ================= FASE 1-3: LANDING / GIFT SCREEN ================= */
+    #gift-screen {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      z-index: 10;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    #gift-screen.fade-out {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .gift-box-wrapper {
+      width: 240px;
+      height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: transform 0.2s ease;
+    }
+
+    .gift-box-wrapper img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Masih bisa menerima hover untuk cursor-clock.gif, tapi tidak bisa diklik */
+    .gift-box-wrapper.locked {
+      cursor: default;
+    }
+
+    .gift-box-wrapper.unlocked {
+      cursor: pointer;
+    }
+
+    .gift-box-wrapper.unlocked:hover {
+      transform: scale(1.05);
+    }
+
+    #countdown-display {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      color: #333333;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Tombol berbasis image (menggantikan area timer saat touchdown) */
+    #birthday-btn {
+      display: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    #birthday-btn img {
+      display: block;
+      max-height: 64px;
+      width: auto;
+      object-fit: contain;
+      user-select: none;
+    }
+
+    #birthday-btn:hover {
+      transform: scale(1.04);
+    }
+
+    /* ================= FASE 4: MAIN 3D & LETTER SCREEN ================= */
+    #main-screen {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      background: #ffffff;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    #main-screen.visible {
+      opacity: 1;
+    }
+
+    .viewer-section {
+      flex: 1.2;
+      position: relative;
+      height: 100%;
+      background: #ffffff;
+    }
+
+    #three-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    #model-status {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.9rem;
+      color: #777777;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .download-btn {
+      position: absolute;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #222222;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #dddddd;
+      border-radius: 999px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .download-btn:hover {
+      background: #f5f5f5;
+      border-color: #bbbbbb;
+    }
+
+    .letter-section {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 48px 48px 24px;
+    }
+
+    .letter-box {
+      width: 100%;
+      max-width: 520px;
+      height: 75vh;
+      border: 1px solid transparent;
+      background: transparent;
+      overflow-y: auto;
+      padding: 20px 24px;
+      line-height: 1.8;
+      font-size: 1rem;
+      color: #2b2b2b;
+    }
+
+    .letter-box::-webkit-scrollbar {
+      width: 5px;
+    }
+    .letter-box::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 10px;
+    }
+
+    .letter-box h2 {
+      font-size: 1.4rem;
+      margin-bottom: 16px;
+      font-weight: 600;
+    }
+
+    .letter-box p {
+      margin-bottom: 16px;
+      white-space: pre-line;
+    }
+
+    @media (max-width: 820px) {
+      body {
+        overflow-y: auto;
+        height: auto;
+      }
+      #main-screen {
+        flex-direction: column;
+        height: auto;
+      }
+      .viewer-section {
+        width: 100%;
+        height: 55vh;
+        flex: none;
+      }
+      .letter-section {
+        width: 100%;
+        height: auto;
+        padding: 24px;
+        flex: none;
+      }
+      .letter-box {
+        height: 45vh;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- CURSOR CUSTOM -->
+  <div id="custom-cursor" aria-hidden="true">
+    <img id="custom-cursor-img" src="assets/cursor-default.gif" alt="" />
+  </div>
+
+  <!-- FASE 1: KADO TERKUNCI & COUNTDOWN -->
+  <div id="gift-screen">
+    <div id="gift-wrapper" class="gift-box-wrapper locked">
+      <img id="gift-img" src="assets/gift-closed.png" alt="Birthday Gift Box" />
+    </div>
+
+    <div id="countdown-display">-- : -- : -- : --</div>
+
+    <button id="birthday-btn" type="button" aria-label="Happy Birthday Cimi!!">
+      <img id="birthday-btn-img" src="assets/btn-birthday.png" alt="Happy Birthday Cimi!!" />
+    </button>
+  </div>
+
+  <!-- FASE 4: 3D VIEWER & SURAT UCAPAN -->
+  <main id="main-screen">
+    <section class="viewer-section">
+      <canvas id="three-canvas"></canvas>
+      <div id="model-status"></div>
+      <a
+        href="assets/model-cimi.glb"
+        download="Happy_Birthday_Cimi.glb"
+        class="download-btn"
+      >
+        Download 3D Model (.glb)
+      </a>
+    </section>
+
+    <section class="letter-section">
+      <div class="letter-box">
+        <h2>Happy Birthday, Cimi!</h2>
+        <p>
+          Tulis surat ucapan ulang tahun kamu di sini...
+
+          Kotak ini memakai border transparan dan bisa di-scroll ke bawah agar seluruh isi surat bisa dibaca dengan nyaman.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    // ================= PENGATURAN WAKTU & ASET =================
+    const TARGET_DATE = new Date("2026-12-06T23:00:00+08:00").getTime(); // 6 Des 2026, 23:00 Waktu Shanghai (+08:00)
+    const CURSOR_DEFAULT_SRC = "assets/cursor-default.gif";
+    const CURSOR_CLOCK_SRC = "assets/cursor-clock.gif";
+    const GIFT_UNBOXING_GIF = "assets/gift-unboxing.gif";
+    const MODEL_GLB_PATH = "assets/model-cimi.glb";
+    const UNBOXING_DURATION_MS = 2200;
+
+    // Offset titik klik (px) relatif terhadap pojok kiri atas elemen cursor custom
+    const CURSOR_DEFAULT_OFFSET = { x: 4, y: 4 };
+    const CURSOR_CLOCK_OFFSET = { x: -20, y: -20 }; // Tengah jam (setengah dari lebar/tinggi 40px)
+
+    const customCursor = document.getElementById("custom-cursor");
+    const customCursorImg = document.getElementById("custom-cursor-img");
+    const giftScreen = document.getElementById("gift-screen");
+    const giftWrapper = document.getElementById("gift-wrapper");
+    const giftImg = document.getElementById("gift-img");
+    const countdownDisplay = document.getElementById("countdown-display");
+    const birthdayBtn = document.getElementById("birthday-btn");
+    const mainScreen = document.getElementById("main-screen");
+    const modelStatus = document.getElementById("model-status");
+
+    let isUnlocked = false;
+    let isOpening = false;
+    let isHoveringLockedGift = false;
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let threeInitialized = false;
+
+    // Preload GIF & gambar tombol
+    [CURSOR_DEFAULT_SRC, CURSOR_CLOCK_SRC, GIFT_UNBOXING_GIF].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+
+    // ================= CURSOR CUSTOM =================
+    const supportsCustomCursor = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+    function applyCursorVisual() {
+      if (!supportsCustomCursor) return;
+
+      const useClock = isHoveringLockedGift && !isUnlocked && !isOpening;
+      const desiredSrc = useClock ? CURSOR_CLOCK_SRC : CURSOR_DEFAULT_SRC;
+      const offset = useClock ? CURSOR_CLOCK_OFFSET : CURSOR_DEFAULT_OFFSET;
+
+      if (customCursorImg.getAttribute("src") !== desiredSrc) {
+        customCursorImg.setAttribute("src", desiredSrc);
+      }
+
+      if (pointerX > -5000 && pointerY > -5000) {
+        customCursor.style.display = "block";
+        customCursor.style.transform = `translate3d(${pointerX + offset.x}px, ${pointerY + offset.y}px, 0)`;
+      }
+    }
+
+    if (supportsCustomCursor) {
+      document.body.classList.add("custom-cursor-active");
+
+      window.addEventListener("pointermove", (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        applyCursorVisual();
+      });
+
+      document.addEventListener("pointerleave", () => {
+        customCursor.style.display = "none";
+      });
+
+      giftWrapper.addEventListener("pointerenter", (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        isHoveringLockedGift = true;
+        applyCursorVisual();
+      });
+
+      giftWrapper.addEventListener("pointerleave", (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        isHoveringLockedGift = false;
+        applyCursorVisual();
+      });
+    }
+
+    // ================= COUNTDOWN & UNLOCK =================
+    function unlockGift() {
+      if (isUnlocked) return;
+      isUnlocked = true;
+
+      countdownDisplay.style.display = "none";
+      birthdayBtn.style.display = "inline-block";
+
+      giftWrapper.classList.remove("locked");
+      giftWrapper.classList.add("unlocked");
+      applyCursorVisual();
+    }
+
+    function updateCountdown() {
+      const now = Date.now();
+      const diff = TARGET_DATE - now;
+
+      if (diff <= 0) {
+        clearInterval(timerInterval);
+        unlockGift();
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diff / (1000 * 60)) % 60);
+      const seconds = Math.floor((diff / 1000) % 60);
+
+      const pad = (n) => String(n).padStart(2, "0");
+      countdownDisplay.textContent =
+        days > 0
+          ? `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`
+          : `${pad(hours)} : ${pad(minutes)} : ${pad(seconds)}`;
+    }
+
+    const timerInterval = setInterval(updateCountdown, 250);
+    updateCountdown();
+
+    function handleOpenGift() {
+      if (!isUnlocked || isOpening) return;
+      isOpening = true;
+      isHoveringLockedGift = false;
+      applyCursorVisual();
+
+      giftImg.src = `${GIFT_UNBOXING_GIF}?t=${Date.now()}`;
+      birthdayBtn.style.pointerEvents = "none";
+      giftWrapper.style.pointerEvents = "none";
+
+      if (!threeInitialized) {
+        initThreeViewer();
+      }
+
+      setTimeout(() => {
+        giftScreen.classList.add("fade-out");
+        mainScreen.classList.add("visible");
+        setTimeout(() => {
+          giftScreen.style.display = "none";
+        }, 650);
+      }, UNBOXING_DURATION_MS);
+    }
+
+    giftWrapper.addEventListener("click", () => {
+      if (!isUnlocked) return; // Pengaman tambahan: sebelum waktunya tidak bisa diklik
+      handleOpenGift();
+    });
+
+    birthdayBtn.addEventListener("click", () => {
+      if (!isUnlocked) return;
+      handleOpenGift();
+    });
+
+    // ================= THREE.JS 3D VIEWER =================
+    function initThreeViewer() {
+      threeInitialized = true;
+      const canvas = document.getElementById("three-canvas");
+      const container = canvas.parentElement;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xffffff);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        100
+      );
+      camera.position.set(0, 1.2, 3.5);
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false
+      });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      dirLight.position.set(3, 5, 4);
+      scene.add(dirLight);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0, 0.8, 0);
+      controls.update();
+
+      let mixer = null;
+      const clock = new THREE.Clock();
+
+      const loader = new GLTFLoader();
+      loader.load(
+        MODEL_GLB_PATH,
+        (gltf) => {
+          modelStatus.textContent = "";
+          const model = gltf.scene;
+
+          const box = new THREE.Box3().setFromObject(model);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 1.8 / maxDim;
+
+          model.scale.setScalar(scale);
+          model.position.sub(center.multiplyScalar(scale));
+          controls.target.set(0, 0, 0);
+          controls.update();
+
+          scene.add(model);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            mixer = new THREE.AnimationMixer(model);
+            gltf.animations.forEach((clip) => {
+              const action = mixer.clipAction(clip);
+              action.setLoop(THREE.LoopRepeat);
+              action.play();
+            });
+          }
+        },
+        undefined,
+        () => {
+          modelStatus.textContent = "3D model sedang disiapkan...";
+        }
+      );
+
+      window.addEventListener("resize", () => {
+        if (!container.clientWidth || !container.clientHeight) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = clock.getDelta();
+        if (mixer) mixer.update(delta);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+  </script>
+</body>
+</html>
