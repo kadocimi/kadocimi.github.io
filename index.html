@@ -17,12 +17,39 @@
       padding: 0;
     }
 
+    html,
     body {
       background-color: #a9d6d9;
       color: #506cba;
       font-family: "Schoolbell", cursive, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       min-height: 100vh;
-      overflow-x: hidden;
+      overflow: hidden;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      html,
+      body,
+      button,
+      a,
+      #muffin-wanderer {
+        cursor: none !important;
+      }
+    }
+
+    /* ================= CUSTOM ANIMATED GIF CURSOR ================= */
+    #custom-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 36px;
+      height: 36px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 9999;
+      display: none;
+      object-fit: contain;
+      transform: translate3d(-100px, -100px, 0);
+      will-change: transform;
     }
 
     /* ================= LANDING / GIFT SCREEN ================= */
@@ -80,7 +107,6 @@
       align-items: center;
       justify-content: center;
       user-select: none;
-      cursor: default;
       pointer-events: none;
     }
 
@@ -145,7 +171,6 @@
       padding: 0;
       background: transparent;
       border: none;
-      cursor: pointer;
       z-index: 2;
       user-select: none;
       transition: transform 0.2s ease, opacity 0.2s ease;
@@ -171,7 +196,6 @@
 
     #happy-birthday-btn:disabled {
       opacity: 0.85;
-      cursor: default;
       animation: none;
     }
 
@@ -303,14 +327,44 @@
     #stolen-message-box.visible {
       display: block;
     }
+
+    /* ================= MUFFIN RUNNING WANDERER ================= */
+    #muffin-wanderer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 88px;
+      height: 88px;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: manipulation;
+      will-change: transform;
+    }
+
+    #muffin-wanderer.active {
+      display: flex;
+    }
+
+    #muffin-wanderer img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
 
+  <img id="custom-cursor" src="assets/cursor-default.gif" alt="" aria-hidden="true" />
+
   <div id="gift-screen">
     <div class="gift-stage">
       <div id="gift-circle" aria-hidden="true">
-        <img src="assets/gift-circle.png" alt="" />
+        <img id="gift-circle-img" src="assets/gift-circle.png" alt="" />
       </div>
       <div id="gift-wrapper" class="gift-box-wrapper locked">
         <img id="gift-img" src="assets/gift-closed.png" alt="Birthday Gift Box" />
@@ -343,16 +397,50 @@
     </div>
   </div>
 
+  <div id="muffin-wanderer" aria-label="Muffin berlari">
+    <img src="assets/muffin-running.gif" alt="Muffin berlari" />
+  </div>
+
   <script>
     const TARGET_DATE = new Date("2026-12-07T00:00:00+08:00").getTime();
     const STORAGE_KEY = "kadocimi_birthday_clicked_v1";
 
+    const customCursor = document.getElementById("custom-cursor");
     const countdownDisplay = document.getElementById("countdown-display");
     const btnCluster = document.getElementById("btn-cluster");
     const happyBirthdayBtn = document.getElementById("happy-birthday-btn");
+    const giftCircleImg = document.getElementById("gift-circle-img");
     const giftWrapper = document.getElementById("gift-wrapper");
     const stealVideo = document.getElementById("steal-video");
     const stolenMessageBox = document.getElementById("stolen-message-box");
+    const muffinWanderer = document.getElementById("muffin-wanderer");
+
+    /* ================= CUSTOM ANIMATED CURSOR LOGIC ================= */
+    const CURSOR_DEFAULT_SRC = "assets/cursor-default.gif";
+    const CURSOR_POINTER_SRC = "assets/cursor-pointer.gif";
+    const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let currentCursorMode = "default";
+
+    function setCursorMode(mode) {
+      if (!isFinePointer || currentCursorMode === mode) return;
+      currentCursorMode = mode;
+      customCursor.src = mode === "pointer" ? CURSOR_POINTER_SRC : CURSOR_DEFAULT_SRC;
+    }
+
+    if (isFinePointer) {
+      document.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+        customCursor.style.display = "block";
+        customCursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+
+        const interactiveTarget = e.target.closest("#happy-birthday-btn:not(:disabled), #muffin-wanderer.active");
+        setCursorMode(interactiveTarget ? "pointer" : "default");
+      });
+
+      document.addEventListener("pointerleave", () => {
+        customCursor.style.display = "none";
+      });
+    }
 
     let isCountdownDone = false;
     let isPlayingSteal = false;
@@ -364,7 +452,7 @@
       hasTriggeredBefore = false;
     }
 
-    function showStolenFinalState() {
+    function showStolenFinalState(isPhase25Reload) {
       giftWrapper.classList.add("gone");
       btnCluster.classList.add("sparks-hidden");
       stealVideo.pause();
@@ -372,6 +460,12 @@
       stealVideo.remove();
       stolenMessageBox.classList.add("visible");
       happyBirthdayBtn.disabled = false;
+
+      // Fase 2.5 hanya aktif setelah reload / dibuka kembali saat localStorage sudah tersimpan
+      if (isPhase25Reload) {
+        giftCircleImg.src = "assets/finding-muffin.gif";
+        startMuffinWandererLoop();
+      }
     }
 
     function showPhaseTwoReady() {
@@ -382,7 +476,7 @@
       btnCluster.classList.add("visible");
 
       if (hasTriggeredBefore) {
-        showStolenFinalState();
+        showStolenFinalState(true);
       } else {
         happyBirthdayBtn.classList.add("intro-anim");
       }
@@ -455,6 +549,7 @@
       isPlayingSteal = true;
       happyBirthdayBtn.classList.remove("intro-anim");
       happyBirthdayBtn.disabled = true;
+      setCursorMode("default");
 
       // Cegat alur: PNG kado tetap di tempatnya sampai video siap diputar
       const ready = await waitForVideoReady(stealVideo);
@@ -473,7 +568,6 @@
       try {
         await stealVideo.play();
       } catch (err) {
-        // Jika gagal mulai memutar, kembalikan PNG kado dan cegat alur
         stealVideo.classList.remove("playing");
         giftWrapper.classList.remove("gone");
         isPlayingSteal = false;
@@ -492,11 +586,233 @@
         "ended",
         () => {
           isPlayingSteal = false;
-          showStolenFinalState();
+          // Pada klik pertama, tetap selesaikan sebagai akhir fase 2 tanpa memunculkan finding-muffin.gif
+          showStolenFinalState(false);
         },
         { once: true }
       );
     });
+
+    /* ================= MUFFIN WANDERER (DVD BOUNCE + INTERAKTIF, 3X SPEED) ================= */
+    let wandererStarted = false;
+
+    function startMuffinWandererLoop() {
+      if (wandererStarted) return;
+      wandererStarted = true;
+
+      const SIZE = 88;
+      const MAX_VISIBLE_MS = 28500; // Dijamin keluar sebelum batas 30 detik di dalam layar
+      const BASE_SPEED_MIN = 435;   // 3x dari 145 px/s
+      const BASE_SPEED_MAX = 675;   // 3x dari 225 px/s
+      const DAMPING_THRESHOLD = 780;
+
+      let state = "hidden"; // "hidden" | "entering" | "roaming" | "exiting"
+      let x = -SIZE;
+      let y = -SIZE;
+      let vx = 0;
+      let vy = 0;
+      let angle = 0;
+      let angularVel = 0;
+      let lastTime = performance.now();
+      let enteredAt = 0;
+      let plannedExitAt = 0;
+      let nextSpinAt = 0;
+      let spawnTimer = null;
+
+      function rand(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function scheduleNextAppearance() {
+        state = "hidden";
+        muffinWanderer.classList.remove("active");
+        setCursorMode("default");
+        const delay = rand(2200, 7500);
+        clearTimeout(spawnTimer);
+        spawnTimer = setTimeout(spawnFromEdge, delay);
+      }
+
+      function spawnFromEdge() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const edge = Math.floor(Math.random() * 4); // 0: kiri, 1: kanan, 2: atas, 3: bawah
+        const speed = rand(BASE_SPEED_MIN, BASE_SPEED_MAX);
+
+        if (edge === 0) {
+          x = -SIZE;
+          y = rand(24, Math.max(40, vh - SIZE - 24));
+          const rad = rand(-0.48, 0.48);
+          vx = Math.cos(rad) * speed;
+          vy = Math.sin(rad) * speed;
+        } else if (edge === 1) {
+          x = vw;
+          y = rand(24, Math.max(40, vh - SIZE - 24));
+          const rad = rand(-0.48, 0.48);
+          vx = -Math.cos(rad) * speed;
+          vy = Math.sin(rad) * speed;
+        } else if (edge === 2) {
+          x = rand(24, Math.max(40, vw - SIZE - 24));
+          y = -SIZE;
+          const rad = rand(-0.48, 0.48);
+          vx = Math.sin(rad) * speed;
+          vy = Math.cos(rad) * speed;
+        } else {
+          x = rand(24, Math.max(40, vw - SIZE - 24));
+          y = vh;
+          const rad = rand(-0.48, 0.48);
+          vx = Math.sin(rad) * speed;
+          vy = -Math.cos(rad) * speed;
+        }
+
+        angle = rand(-18, 18);
+        angularVel = rand(-40, 40);
+        state = "entering";
+        enteredAt = 0;
+        plannedExitAt = 0;
+        nextSpinAt = performance.now() + rand(1500, 4200);
+        muffinWanderer.classList.add("active");
+      }
+
+      function beginRandomExit() {
+        if (state === "exiting" || state === "hidden") return;
+        state = "exiting";
+
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const cx = x + SIZE / 2;
+        const cy = y + SIZE / 2;
+
+        const edges = [
+          { tx: -SIZE * 1.4, ty: rand(0, vh - SIZE) },
+          { tx: vw + SIZE * 0.4, ty: rand(0, vh - SIZE) },
+          { tx: rand(0, vw - SIZE), ty: -SIZE * 1.4 },
+          { tx: rand(0, vw - SIZE), ty: vh + SIZE * 0.4 }
+        ];
+        const target = edges[Math.floor(Math.random() * edges.length)];
+        const dx = target.tx - cx;
+        const dy = target.ty - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const currentSpeed = Math.max(Math.hypot(vx, vy), BASE_SPEED_MAX);
+
+        vx = (dx / dist) * currentSpeed;
+        vy = (dy / dist) * currentSpeed;
+        angularVel = (Math.random() < 0.5 ? -1 : 1) * rand(120, 260);
+      }
+
+      // Klik / tap memicu lonjakan kecepatan & rotasi heboh tanpa langsung keluar layar
+      muffinWanderer.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (state === "hidden") return;
+
+        if (state === "entering") {
+          state = "roaming";
+          const now = performance.now();
+          enteredAt = now;
+          plannedExitAt = now + rand(8000, MAX_VISIBLE_MS);
+        }
+
+        const currentSpeed = Math.hypot(vx, vy) || BASE_SPEED_MIN;
+        const boostedSpeed = Math.min(Math.max(currentSpeed * 1.65, 1150), 1950);
+        const randomTilt = rand(-0.65, 0.65);
+        const baseAngle = Math.atan2(vy, vx) + randomTilt;
+
+        vx = Math.cos(baseAngle) * boostedSpeed;
+        vy = Math.sin(baseAngle) * boostedSpeed;
+        angularVel = (Math.random() < 0.5 ? -1 : 1) * rand(420, 820);
+      });
+
+      function tick(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (state !== "hidden") {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+
+          // Redam sedikit velocity ekstrem setelah melesat agar tetap terasa fisika pantul alami
+          const speed = Math.hypot(vx, vy);
+          if (speed > DAMPING_THRESHOLD && state !== "exiting") {
+            const damping = Math.pow(0.86, dt);
+            vx *= damping;
+            vy *= damping;
+          }
+
+          // Rotasi acak berkala
+          if (state === "roaming" && now >= nextSpinAt) {
+            angularVel = (Math.random() < 0.5 ? -1 : 1) * rand(100, 300);
+            nextSpinAt = now + rand(1800, 4800);
+          }
+
+          angularVel *= Math.pow(0.45, dt);
+          angle = (angle + angularVel * dt) % 360;
+
+          x += vx * dt;
+          y += vy * dt;
+
+          if (state === "entering") {
+            const insideX = x >= 4 && x <= vw - SIZE - 4;
+            const insideY = y >= 4 && y <= vh - SIZE - 4;
+            if (insideX && insideY) {
+              state = "roaming";
+              enteredAt = now;
+              plannedExitAt = now + rand(7000, MAX_VISIBLE_MS);
+            }
+          } else if (state === "roaming") {
+            // Pantulan ala DVD screensaver sesuai sisa velocity
+            let bounced = false;
+            if (x <= 0) {
+              x = 0;
+              vx = Math.abs(vx);
+              bounced = true;
+            } else if (x + SIZE >= vw) {
+              x = Math.max(0, vw - SIZE);
+              vx = -Math.abs(vx);
+              bounced = true;
+            }
+
+            if (y <= 0) {
+              y = 0;
+              vy = Math.abs(vy);
+              bounced = true;
+            } else if (y + SIZE >= vh) {
+              y = Math.max(0, vh - SIZE);
+              vy = -Math.abs(vy);
+              bounced = true;
+            }
+
+            if (bounced) {
+              angularVel += rand(-110, 110);
+            }
+
+            // Cek waktu keluar acak atau batas maksimal < 30 detik
+            if (now >= plannedExitAt || now - enteredAt >= MAX_VISIBLE_MS) {
+              beginRandomExit();
+            }
+          } else if (state === "exiting") {
+            // Tidak memantul lagi saat fase keluar layar
+            const completelyOutside =
+              x < -SIZE - 20 ||
+              x > vw + 20 ||
+              y < -SIZE - 20 ||
+              y > vh + 20;
+
+            if (completelyOutside) {
+              scheduleNextAppearance();
+            }
+          }
+
+          if (state !== "hidden") {
+            muffinWanderer.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${angle.toFixed(1)}deg)`;
+          }
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+      // Kemunculan pertama setelah jeda singkat di Fase 2.5
+      spawnTimer = setTimeout(spawnFromEdge, rand(1200, 3200));
+    }
 
     const timerInterval = setInterval(updateCountdown, 250);
     updateCountdown();
